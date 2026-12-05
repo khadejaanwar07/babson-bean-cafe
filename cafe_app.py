@@ -1,0 +1,475 @@
+import marimo
+
+__generated_with = "0.25.1"
+app = marimo.App(width="medium")
+
+
+@app.cell
+def _():
+    import marimo as mo
+    import duckdb
+    import polars as pl
+    import altair as alt
+    from pathlib import Path
+
+    return alt, duckdb, mo, pl
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    # ☕ Babson Bean Café
+
+    ### Sales Explorer
+
+    Explore product performance across different weather
+    conditions, ask questions using AI, and view upcoming
+    weather in Wellesley.
+
+    *Simulated café transactions combined with real
+    historical weather data from Open-Meteo.*
+
+    ---
+    """)
+    return
+
+
+@app.cell
+def _(duckdb, mo):
+    database = mo.notebook_dir() / "db" / "database.duckdb"
+
+    def ask(sql, params=None):
+        with duckdb.connect(database, read_only=True) as con:
+            return con.execute(sql, params or []).pl()
+
+    return (ask,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Sales Overview
+
+    Select a product category and weather condition to explore café sales.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    category_filter = mo.ui.dropdown(
+        options=["All", "coffee", "tea", "food", "other"],
+        value="All",
+        label="Product Category"
+    )
+
+    weather_filter = mo.ui.dropdown(
+        options=["All", "Cold", "Mild", "Hot", "Rainy", "Dry"],
+        value="All",
+        label="Weather Condition"
+    )
+
+    mo.hstack([category_filter, weather_filter])
+    return category_filter, weather_filter
+
+
+@app.cell
+def _():
+    weather_conditions = {
+        "All": "1 = 1",
+        "Cold": "w.temperature_max < 40",
+        "Mild": "w.temperature_max >= 40 AND w.temperature_max < 75",
+        "Hot": "w.temperature_max >= 75",
+        "Rainy": "w.weather_code IN (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82)",
+        "Dry": "w.precipitation = 0"
+    }
+    return (weather_conditions,)
+
+
+@app.cell
+def _(ask, weather_conditions):
+    def get_sales(category, condition):
+
+        sql = f"""
+            SELECT
+                p.name AS product_name,
+                p.category,
+                SUM(ol.quantity) AS units_sold,
+                ROUND(SUM(ol.quantity * ol.unit_price), 2) AS revenue
+            FROM orders o
+            JOIN order_lines ol
+                ON o.order_id = ol.order_id
+            JOIN products p
+                ON ol.product_id = p.product_id
+            JOIN weather w
+                ON CAST(o.ordered_at AS DATE) = w.weather_date
+            WHERE {weather_conditions[condition]}
+                AND (? = 'All' OR p.category = ?)
+            GROUP BY p.name, p.category
+            ORDER BY units_sold DESC
+        """
+
+        return ask(sql, [category, category])
+
+    return (get_sales,)
+
+
+@app.cell
+def _(category_filter, get_sales, mo, weather_filter):
+    sales_results = get_sales(
+        category_filter.value,
+        weather_filter.value
+    )
+
+    mo.ui.table(sales_results)
+    return (sales_results,)
+
+
+@app.cell
+def _(sales_results):
+    total_units = sales_results["units_sold"].sum() or 0
+
+    total_revenue = sales_results["revenue"].sum() or 0
+
+    best_seller = (
+        sales_results["product_name"][0]
+        if sales_results.height > 0
+        else "No sales"
+    )
+    return best_seller, total_revenue, total_units
+
+
+@app.cell
+def _(ask, total_units, weather_conditions, weather_filter):
+    matching_days = ask(f"""
+        SELECT COUNT(*) AS days
+        FROM weather w
+        WHERE {weather_conditions[weather_filter.value]}
+    """)["days"][0]
+
+    average_daily_sales = (
+        total_units / matching_days
+        if matching_days > 0
+        else 0
+    )
+    return (average_daily_sales,)
+
+
+@app.cell
+def _(average_daily_sales, best_seller, mo, total_revenue, total_units):
+    mo.hstack([
+        mo.stat(
+            value=f"{total_units:,}",
+            label="Total Units Sold",
+            bordered=True
+        ),
+        mo.stat(
+            value=f"${total_revenue:,.2f}",
+            label="Product Revenue",
+            bordered=True
+        ),
+        mo.stat(
+            value=f"{average_daily_sales:.2f}",
+            label="Average Daily Units",
+            bordered=True
+        ),
+        mo.stat(
+            value=best_seller,
+            label="Best-Selling Product",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell
+def _(alt, mo, sales_results):
+    sales_chart = (
+        alt.Chart(sales_results)
+        .mark_bar(color="#795548", size=24)
+        .encode(
+            x=alt.X(
+                "units_sold:Q",
+                title="Units Sold",
+                axis=alt.Axis(grid=False)
+            ),
+            y=alt.Y(
+                "product_name:N",
+                title=None,
+                sort="-x",
+                axis=alt.Axis(labelLimit=250)
+            ),
+            tooltip=[
+                "product_name",
+                "category",
+                "units_sold",
+                "revenue"
+            ]
+        )
+        .properties(
+            title="Best-Selling Products by Quantity",
+            width=650,
+            height=alt.Step(45)
+        )
+        .configure_axis(
+            labelFontSize=16,
+            titleFontSize=17,
+            labelPadding=8
+        )
+        .configure_title(
+            fontSize=22,
+            anchor="start",
+            offset=20
+        )
+        .configure_view(stroke=None)
+    )
+
+    mo.ui.altair_chart(sales_chart)
+    return
+
+
+@app.cell
+def _(mo):
+    ai_question = mo.ui.text_area(
+        placeholder="Which coffee products sell the most on cold days?",
+        label="Ask the Café Sales Assistant",
+        full_width=True
+    )
+
+    ai_button = mo.ui.run_button(
+        label="Analyze Question"
+    )
+
+    mo.vstack([ai_question, ai_button])
+    return ai_button, ai_question
+
+
+@app.cell
+def _(mo):
+    import os
+    import json
+    from dotenv import load_dotenv
+    from openai import OpenAI
+
+    load_dotenv(mo.notebook_dir() / ".env")
+
+    api_key = os.getenv("OPENROUTER_API_KEY")
+
+    ai_client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key
+    )
+    return ai_client, json
+
+
+@app.cell
+def _(ai_client, json, weather_conditions):
+    def interpret_question(question):
+
+        prompt = """
+        You are a café sales assistant.
+
+        Extract the product category and weather condition
+        from the user's question.
+
+        Valid categories:
+        All, coffee, tea, food, other
+
+        Valid weather conditions:
+        All, Cold, Mild, Hot, Rainy, Dry
+
+        If a filter is not specified, use All.
+
+        Return only a JSON object with two fields:
+        category and condition.
+
+        Do not include explanations or markdown.
+        """
+
+        response = ai_client.chat.completions.create(
+            model="openrouter/auto",
+            messages=[
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": question}
+            ],
+            temperature=0,
+            max_tokens=200
+        )
+
+        answer = response.choices[0].message.content
+
+        filters = json.loads(answer.strip())
+
+        if filters["category"] not in [
+            "All", "coffee", "tea", "food", "other"
+        ]:
+            raise ValueError("Invalid product category")
+
+        if filters["condition"] not in weather_conditions:
+            raise ValueError("Invalid weather condition")
+
+        return filters
+
+    return (interpret_question,)
+
+
+@app.cell
+def _(ai_button, ai_question, get_sales, interpret_question, mo):
+    if ai_button.value and ai_question.value.strip():
+
+        try:
+            ai_filters = interpret_question(ai_question.value)
+
+            ai_sales = get_sales(
+                ai_filters["category"],
+                ai_filters["condition"]
+            )
+
+            ai_output = mo.vstack([
+                mo.md("### AI Search Results"),
+
+                mo.md(
+                    f"Product category: {ai_filters['category']}"
+                    f"\n\nWeather condition: {ai_filters['condition']}"
+                ),
+
+                mo.ui.table(ai_sales)
+            ])
+
+        except Exception as ai_error:
+
+            ai_output = mo.md(
+                f"Unable to process the question: "
+                f"{type(ai_error).__name__}"
+            )
+
+    else:
+        ai_output = mo.md(
+            "Enter a question and click Analyze Question."
+        )
+
+    ai_output
+    return
+
+
+@app.cell
+def _(pl):
+    import requests
+
+    def get_weather_forecast():
+
+        url = "https://api.open-meteo.com/v1/forecast"
+
+        params = {
+            "latitude": 42.2968,
+            "longitude": -71.2924,
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            "temperature_unit": "fahrenheit",
+            "timezone": "America/New_York",
+            "forecast_days": 7
+        }
+
+        response = requests.get(url, params=params, timeout=15)
+        response.raise_for_status()
+
+        forecast = response.json()["daily"]
+
+        return pl.DataFrame({
+            "Date": forecast["time"],
+            "High (F)": forecast["temperature_2m_max"],
+            "Low (F)": forecast["temperature_2m_min"],
+            "Precipitation Chance (%)": forecast["precipitation_probability_max"]
+        })
+
+    return get_weather_forecast, requests
+
+
+@app.cell
+def _(get_weather_forecast, mo, requests):
+    try:
+        forecast_data = get_weather_forecast()
+
+        forecast_output = mo.vstack([
+            mo.md("## Upcoming Weather in Wellesley"),
+            mo.md(
+                "View the seven-day forecast alongside "
+                "historical café sales patterns."
+            ),
+            mo.ui.table(forecast_data),
+            mo.md("Source: [Open-Meteo](https://open-meteo.com/en/docs)")
+        ])
+
+    except requests.RequestException:
+        forecast_output = mo.md(
+            "Weather forecast is temporarily unavailable."
+        )
+
+    forecast_output
+    return
+
+
+@app.cell
+def _(ask):
+    ask("""
+        SELECT
+            (SELECT COUNT(*) FROM order_lines) AS original_rows,
+            COUNT(*) AS joined_rows,
+            COUNT(DISTINCT ol.line_id) AS unique_lines
+        FROM orders o
+        JOIN order_lines ol
+            ON o.order_id = ol.order_id
+        JOIN products p
+            ON ol.product_id = p.product_id
+        JOIN weather w
+            ON CAST(o.ordered_at AS DATE) = w.weather_date
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    import csv
+
+    python_total_units = 0
+
+    with open(
+        mo.notebook_dir() / "db" / "data" / "order_lines.csv",
+        encoding="utf-8"
+    ) as csv_file:
+
+        reader = csv.DictReader(csv_file)
+
+        for row in reader:
+            python_total_units += int(row["quantity"])
+
+    return (python_total_units,)
+
+
+@app.cell
+def _(get_sales):
+    sql_total_units = int(
+        get_sales("All", "All")["units_sold"].sum()
+    )
+
+    return (sql_total_units,)
+
+
+@app.cell
+def _(mo, python_total_units, sql_total_units):
+    verification_passed = python_total_units == sql_total_units
+
+    mo.md(f"""
+    ### Data Accuracy Verification
+
+    | Method | Total Units Sold |
+    |---|---:|
+    | Python | {python_total_units:,} |
+    | SQL | {sql_total_units:,} |
+    | Difference | {python_total_units - sql_total_units} |
+    | Verification | {"PASSED" if verification_passed else "FAILED"} |
+    """)
+    return
+
+
+if __name__ == "__main__":
+    app.run()
