@@ -1,3 +1,4 @@
+
 import marimo
 
 __generated_with = "0.25.1"
@@ -69,7 +70,11 @@ def _(mo):
         label="Weather Condition"
     )
 
-    mo.hstack([category_filter, weather_filter])
+    mo.hstack(
+        [category_filter, weather_filter],
+        justify="start",
+        gap=2
+    )
     return category_filter, weather_filter
 
 
@@ -115,13 +120,12 @@ def _(ask, weather_conditions):
 
 
 @app.cell
-def _(category_filter, get_sales, mo, weather_filter):
+def _(category_filter, get_sales, weather_filter):
     sales_results = get_sales(
         category_filter.value,
         weather_filter.value
     )
 
-    mo.ui.table(sales_results)
     return (sales_results,)
 
 
@@ -185,7 +189,7 @@ def _(average_daily_sales, best_seller, mo, total_revenue, total_units):
 @app.cell
 def _(alt, mo, sales_results):
     sales_chart = (
-        alt.Chart(sales_results)
+        alt.Chart(sales_results.head(10))
         .mark_bar(color="#795548", size=24)
         .encode(
             x=alt.X(
@@ -207,9 +211,9 @@ def _(alt, mo, sales_results):
             ]
         )
         .properties(
-            title="Best-Selling Products by Quantity",
+            title="Top 10 Products by Units Sold",
             width=650,
-            height=alt.Step(45)
+            height=alt.Step(35)
         )
         .configure_axis(
             labelFontSize=16,
@@ -229,6 +233,25 @@ def _(alt, mo, sales_results):
 
 
 @app.cell
+def _(mo, sales_results):
+    mo.vstack([
+        mo.md("### Detailed Product Sales"),
+
+        mo.ui.table(
+            sales_results.rename({
+                "product_name": "Product",
+                "category": "Category",
+                "units_sold": "Units Sold",
+                "revenue": "Product Revenue ($)"
+            })
+        ),
+
+        mo.md("*Product revenue excludes drink add-ons.*")
+    ])
+    return
+
+
+@app.cell
 def _(mo):
     ai_question = mo.ui.text_area(
         placeholder="Which coffee products sell the most on cold days?",
@@ -240,7 +263,13 @@ def _(mo):
         label="Analyze Question"
     )
 
-    mo.vstack([ai_question, ai_button])
+    mo.vstack([
+        mo.md("## AI Sales Assistant"),
+        mo.md("Explore historical café sales using natural language questions."),
+        ai_question,
+        ai_button
+    ])
+
     return ai_button, ai_question
 
 
@@ -333,7 +362,14 @@ def _(ai_button, ai_question, get_sales, interpret_question, mo):
                     f"\n\nWeather condition: {ai_filters['condition']}"
                 ),
 
-                mo.ui.table(ai_sales)
+                mo.ui.table(
+    ai_sales.rename({
+        "product_name": "Product",
+        "category": "Category",
+        "units_sold": "Units Sold",
+        "revenue": "Product Revenue ($)"
+    })
+)
             ])
 
         except Exception as ai_error:
@@ -391,26 +427,30 @@ def _(get_weather_forecast, mo, requests):
 
         forecast_output = mo.vstack([
             mo.md("## Upcoming Weather in Wellesley"),
+
             mo.md(
                 "View the seven-day forecast alongside "
                 "historical café sales patterns."
             ),
+
             mo.ui.table(forecast_data),
+
             mo.md("Source: [Open-Meteo](https://open-meteo.com/en/docs)")
         ])
 
     except requests.RequestException:
-        forecast_output = mo.md(
-            "Weather forecast is temporarily unavailable."
-        )
+        forecast_output = mo.vstack([
+            mo.md("## Upcoming Weather in Wellesley"),
+            mo.md("Weather forecast is temporarily unavailable.")
+        ])
 
     forecast_output
     return
 
 
 @app.cell
-def _(ask):
-    ask("""
+def _(ask, mo):
+    join_check = ask("""
         SELECT
             (SELECT COUNT(*) FROM order_lines) AS original_rows,
             COUNT(*) AS joined_rows,
@@ -423,6 +463,23 @@ def _(ask):
         JOIN weather w
             ON CAST(o.ordered_at AS DATE) = w.weather_date
     """)
+
+    mo.vstack([
+        mo.md("## Data Validation"),
+
+        mo.md(
+            "Checking that the SQL joins do not "
+            "duplicate or exclude order lines."
+        ),
+
+        mo.ui.table(
+            join_check.rename({
+                "original_rows": "Original Rows",
+                "joined_rows": "Joined Rows",
+                "unique_lines": "Unique Order Lines"
+            })
+        )
+    ])
     return
 
 
