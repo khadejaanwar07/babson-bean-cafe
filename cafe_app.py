@@ -128,7 +128,6 @@ def _(category_filter, get_sales, weather_filter):
 @app.cell
 def _(sales_results):
     total_units = sales_results["units_sold"].sum() or 0
-
     total_revenue = sales_results["revenue"].sum() or 0
 
     best_seller = (
@@ -449,59 +448,85 @@ def _(pl):
     return get_weather_forecast, requests
 
 
-# UPDATED WEATHER ERROR HANDLING
+# =====================================
+# WEATHER FORECAST BUTTON
+# =====================================
 
 @app.cell
-def _(get_weather_forecast, mo, requests):
-    try:
-        forecast_data = get_weather_forecast()
+def _(mo):
+    weather_button = mo.ui.run_button(
+        label="Load Weather Forecast"
+    )
 
-        forecast_output = mo.vstack([
-            mo.md("## Upcoming Weather in Wellesley"),
+    weather_button
 
-            mo.md(
-                "View the seven-day forecast alongside "
-                "historical café sales patterns."
-            ),
+    return (weather_button,)
 
-            mo.ui.table(forecast_data),
 
-            mo.md(
-                "Source: [Open-Meteo](https://open-meteo.com/en/docs)"
-            ),
-        ])
+# =====================================
+# WEATHER FORECAST DISPLAY
+# =====================================
 
-    except requests.RequestException as weather_error:
-        print(
-            f"Weather error type: {type(weather_error).__name__}",
-            flush=True,
-        )
+@app.cell
+def _(get_weather_forecast, mo, requests, weather_button):
 
-        print(
-            f"Weather error details: {weather_error}",
-            flush=True,
-        )
+    if weather_button.value:
+        try:
+            forecast_data = get_weather_forecast()
 
-        if getattr(weather_error, "response", None) is not None:
+            forecast_output = mo.vstack([
+                mo.md("## Upcoming Weather in Wellesley"),
+
+                mo.md(
+                    "View the upcoming seven-day weather "
+                    "forecast for Wellesley."
+                ),
+
+                mo.ui.table(forecast_data),
+
+                mo.md(
+                    "Source: [Open-Meteo](https://open-meteo.com/en/docs)"
+                ),
+            ])
+
+        except requests.HTTPError as weather_error:
             print(
-                f"Weather HTTP status: "
-                f"{weather_error.response.status_code}",
+                f"Weather error: {weather_error}",
                 flush=True,
             )
 
+            if (
+                weather_error.response is not None
+                and weather_error.response.status_code == 429
+            ):
+                forecast_output = mo.md(
+                    "## Upcoming Weather in Wellesley\n\n"
+                    "The weather service has reached its daily "
+                    "request limit. Please try again tomorrow."
+                )
+            else:
+                forecast_output = mo.md(
+                    "## Upcoming Weather in Wellesley\n\n"
+                    "Weather forecast is temporarily unavailable."
+                )
+
+        except requests.RequestException as weather_error:
             print(
-                f"Weather response: "
-                f"{weather_error.response.text[:500]}",
+                f"Weather error: {weather_error}",
                 flush=True,
             )
 
-        forecast_output = mo.vstack([
-            mo.md("## Upcoming Weather in Wellesley"),
-
-            mo.md(
+            forecast_output = mo.md(
+                "## Upcoming Weather in Wellesley\n\n"
                 "Weather forecast is temporarily unavailable."
-            ),
-        ])
+            )
+
+    else:
+        forecast_output = mo.md(
+            "## Upcoming Weather in Wellesley\n\n"
+            "Click Load Weather Forecast to view "
+            "the upcoming seven-day forecast."
+        )
 
     forecast_output
 
@@ -597,4 +622,3 @@ def _(mo, python_total_units, sql_total_units):
 
 if __name__ == "__main__":
     app.run()
-
