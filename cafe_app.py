@@ -70,6 +70,7 @@ def _(mo):
         justify="start",
         gap=2,
     )
+
     return category_filter, weather_filter
 
 
@@ -83,6 +84,7 @@ def _():
         "Rainy": "w.weather_code IN (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82)",
         "Dry": "w.precipitation = 0",
     }
+
     return (weather_conditions,)
 
 
@@ -107,6 +109,7 @@ def _(ask, weather_conditions):
             GROUP BY p.name, p.category
             ORDER BY units_sold DESC
         """
+
         return ask(sql, [category, category])
 
     return (get_sales,)
@@ -118,18 +121,22 @@ def _(category_filter, get_sales, weather_filter):
         category_filter.value,
         weather_filter.value,
     )
+
     return (sales_results,)
 
 
 @app.cell
 def _(sales_results):
     total_units = sales_results["units_sold"].sum() or 0
+
     total_revenue = sales_results["revenue"].sum() or 0
+
     best_seller = (
         sales_results["product_name"][0]
         if sales_results.height > 0
         else "No sales"
     )
+
     return best_seller, total_revenue, total_units
 
 
@@ -146,6 +153,7 @@ def _(ask, total_units, weather_conditions, weather_filter):
         if matching_days > 0
         else 0
     )
+
     return (average_daily_sales,)
 
 
@@ -173,6 +181,7 @@ def _(average_daily_sales, best_seller, mo, total_revenue, total_units):
             bordered=True,
         ),
     ], widths="equal")
+
     return
 
 
@@ -219,6 +228,7 @@ def _(alt, mo, sales_results):
     )
 
     mo.ui.altair_chart(sales_chart)
+
     return
 
 
@@ -236,8 +246,13 @@ def _(mo, sales_results):
         ),
         mo.md("*Product revenue excludes drink add-ons.*"),
     ])
+
     return
 
+
+# =====================================
+# AI SALES ASSISTANT
+# =====================================
 
 @app.cell
 def _(mo):
@@ -247,14 +262,19 @@ def _(mo):
         full_width=True,
     )
 
-    ai_button = mo.ui.run_button(label="Analyze Question")
+    ai_button = mo.ui.run_button(
+        label="Analyze Question"
+    )
 
     mo.vstack([
         mo.md("## AI Sales Assistant"),
-        mo.md("Explore historical café sales using natural language questions."),
+        mo.md(
+            "Explore historical café sales using natural language questions."
+        ),
         ai_question,
         ai_button,
     ])
+
     return ai_button, ai_question
 
 
@@ -266,12 +286,14 @@ def _(mo):
     from openai import OpenAI
 
     load_dotenv(mo.notebook_dir() / ".env")
+
     api_key = os.getenv("OPENROUTER_API_KEY")
 
     ai_client = OpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=api_key,
     )
+
     return ai_client, json
 
 
@@ -309,6 +331,7 @@ def _(ai_client, json, weather_conditions):
         )
 
         answer = response.choices[0].message.content
+
         filters = json.loads(answer.strip())
 
         if filters["category"] not in [
@@ -356,11 +379,16 @@ def _(ai_button, ai_question, get_sales, interpret_question, mo):
                 f"Error type: {type(ai_error).__name__}",
                 flush=True,
             )
+
             print(
                 f"Status code: {getattr(ai_error, 'status_code', 'N/A')}",
                 flush=True,
             )
-            print(f"Error details: {ai_error}", flush=True)
+
+            print(
+                f"Error details: {ai_error}",
+                flush=True,
+            )
 
             ai_output = mo.md(
                 "Unable to process the question. Check the Render logs."
@@ -372,8 +400,13 @@ def _(ai_button, ai_question, get_sales, interpret_question, mo):
         )
 
     ai_output
+
     return
 
+
+# =====================================
+# UPCOMING WEATHER IN WELLESLEY
+# =====================================
 
 @app.cell
 def _(pl):
@@ -381,52 +414,103 @@ def _(pl):
 
     def get_weather_forecast():
         url = "https://api.open-meteo.com/v1/forecast"
+
         params = {
             "latitude": 42.2968,
             "longitude": -71.2924,
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            "daily": (
+                "temperature_2m_max,"
+                "temperature_2m_min,"
+                "precipitation_probability_max"
+            ),
             "temperature_unit": "fahrenheit",
             "timezone": "America/New_York",
             "forecast_days": 7,
         }
 
-        response = requests.get(url, params=params, timeout=15)
+        response = requests.get(
+            url,
+            params=params,
+            timeout=15,
+        )
+
         response.raise_for_status()
+
         forecast = response.json()["daily"]
 
         return pl.DataFrame({
             "Date": forecast["time"],
             "High (F)": forecast["temperature_2m_max"],
             "Low (F)": forecast["temperature_2m_min"],
-            "Precipitation Chance (%)": forecast["precipitation_probability_max"],
+            "Precipitation Chance (%)":
+                forecast["precipitation_probability_max"],
         })
 
     return get_weather_forecast, requests
 
 
+# UPDATED WEATHER ERROR HANDLING
+
 @app.cell
 def _(get_weather_forecast, mo, requests):
     try:
         forecast_data = get_weather_forecast()
+
         forecast_output = mo.vstack([
             mo.md("## Upcoming Weather in Wellesley"),
+
             mo.md(
                 "View the seven-day forecast alongside "
                 "historical café sales patterns."
             ),
+
             mo.ui.table(forecast_data),
-            mo.md("Source: [Open-Meteo](https://open-meteo.com/en/docs)"),
+
+            mo.md(
+                "Source: [Open-Meteo](https://open-meteo.com/en/docs)"
+            ),
         ])
 
-    except requests.RequestException:
+    except requests.RequestException as weather_error:
+        print(
+            f"Weather error type: {type(weather_error).__name__}",
+            flush=True,
+        )
+
+        print(
+            f"Weather error details: {weather_error}",
+            flush=True,
+        )
+
+        if getattr(weather_error, "response", None) is not None:
+            print(
+                f"Weather HTTP status: "
+                f"{weather_error.response.status_code}",
+                flush=True,
+            )
+
+            print(
+                f"Weather response: "
+                f"{weather_error.response.text[:500]}",
+                flush=True,
+            )
+
         forecast_output = mo.vstack([
             mo.md("## Upcoming Weather in Wellesley"),
-            mo.md("Weather forecast is temporarily unavailable."),
+
+            mo.md(
+                "Weather forecast is temporarily unavailable."
+            ),
         ])
 
     forecast_output
+
     return
 
+
+# =====================================
+# DATA VALIDATION
+# =====================================
 
 @app.cell
 def _(ask, mo):
@@ -446,10 +530,12 @@ def _(ask, mo):
 
     mo.vstack([
         mo.md("## Data Validation"),
+
         mo.md(
             "Checking that the SQL joins do not "
             "duplicate or exclude order lines."
         ),
+
         mo.ui.table(
             join_check.rename({
                 "original_rows": "Original Rows",
@@ -458,6 +544,7 @@ def _(ask, mo):
             })
         ),
     ])
+
     return
 
 
@@ -466,11 +553,13 @@ def _(mo):
     import csv
 
     python_total_units = 0
+
     with open(
         mo.notebook_dir() / "db" / "data" / "order_lines.csv",
         encoding="utf-8",
     ) as csv_file:
         reader = csv.DictReader(csv_file)
+
         for row in reader:
             python_total_units += int(row["quantity"])
 
@@ -482,12 +571,15 @@ def _(get_sales):
     sql_total_units = int(
         get_sales("All", "All")["units_sold"].sum()
     )
+
     return (sql_total_units,)
 
 
 @app.cell
 def _(mo, python_total_units, sql_total_units):
-    verification_passed = python_total_units == sql_total_units
+    verification_passed = (
+        python_total_units == sql_total_units
+    )
 
     mo.md(f"""
     ### Data Accuracy Verification
@@ -499,6 +591,7 @@ def _(mo, python_total_units, sql_total_units):
     | Difference | {python_total_units - sql_total_units} |
     | Verification | {"PASSED" if verification_passed else "FAILED"} |
     """)
+
     return
 
 
