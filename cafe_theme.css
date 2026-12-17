@@ -1,0 +1,269 @@
+
+
+/* ==========================================
+   BABSON BEAN CAFÉ
+   Coffee & Cream Theme
+   ========================================== */
+
+/* 1. GLOBAL COLORS AND FONTS */
+
+:root {
+    color-scheme: light;
+
+    --marimo-heading-font: Georgia, "Times New Roman", serif;
+    --marimo-text-font: "Segoe UI", Arial, sans-serif;
+    --marimo-monospace-font: Consolas, monospace;
+
+    --cafe-cream: #f8efe5;
+    --cafe-light: #fffaf5;
+    --cafe-brown: #4d3026;
+    --cafe-medium: #795548;
+    --cafe-caramel: #b98765;
+    --cafe-border: #e6d7c8;
+    --cafe-text: #3b281f;
+}
+
+/* 2. PAGE BACKGROUND */
+
+html,
+body {
+    background-color: #f8efe5 !important;
+    color: #3b281f !important;
+}
+
+body {
+    background-image:
+        radial-gradient(
+            ellipse at top right,
+            rgba(232, 196, 162, 0.25),
+            transparent 50%
+        ),
+        linear-gradient(
+            180deg,
+            #fff8f0 0%,
+            #f7eee4 65%,
+            #f0dfce 100%
+        ) !important;
+
+    background-attachment: fixed !important;
+    min-height: 100vh;
+}
+
+/* 3. MAIN APP CONTAINER */
+
+main {
+    max-width: 1150px !important;
+    color: var(--cafe-text);
+}
+
+marimo-output {
+    color: var(--cafe-text);
+}
+
+/* 4. TYPOGRAPHY */
+
+h1,
+h2,
+h3,
+h4 {
+    font-family: Georgia, "Times New Roman", serif !important;
+    color: var(--cafe-brown) !important;
+    letter-spacing: -0.018em;
+}
+
+h1 {
+    font-size: 2.8rem;
+}
+
+h2 {
+    font-size: 1.8rem;
+    margin-top: 1.7rem !important;
+    margin-bottom: 0.8rem !important;
+}
+
+h3 {
+    font-size: 1.35rem;
+    margin-top: 1.2rem !important;
+}
+
+p,
+label {
+    color: var(--cafe-text);
+}
+
+a {
+    color: #8a5238;
+}
+
+/* 5. HERO HEADER */
+
+.cafe-hero {
+    background: linear-gradient(
+        115deg,
+        #4d3026 0%,
+        #704630 65%,
+        #81583d 100%
+    ) !important;
+
+    color: #fff6eb !important;
+
+    padding: 38px 42px;
+    margin: 0 0 30px;
+
+    border-radius: 22px;
+
+    box-shadow:
+        0 12px 32px rgba(79, 42, 25, 0.16);
+
+    position: relative;
+    overflow: hidden;
+}
+
+.cafe-hero::after {
+    content: "☕";
+    position: absolute;
+    right: 28px;
+    top: 22px;
+    font-size: 90px;
+    opacity: 0.12;
+    pointer-events: none;
+    transform: rotate(-15deg);
+}
+
+.cafe-hero h1 {
+    color: #fff8ee !important;
+    font-size: clamp(2rem, 4vw, 3.3rem) !important;
+    margin: 8px 0 !important;
+    line-height: 1.15;
+}
+
+.cafe-hero p {
+    color: #fff3e8 !important;
+    max-width: 700px;
+}
+
+/* Small text above the title */
+
+.cafe-eyebrow {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    font-weight: 700;
+    color: #eac6a8 !important;
+}
+
+/* Sales Explorer subtitle */
+
+.cafe-subtitle {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.35rem;
+    color: #f5d7b9 !important;
+    margin: 6px 0 16px;
+}
+
+/* Description below hero */
+
+.cafe-note {
+    font-size: 0.8rem;
+    color: #e5c7b2 !important;
+
+    padding-top: 12px;
+    margin-top: 18px;
+
+    border-top:
+        1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* 6. FORM CONTROLS */
+
+button,
+select,
+textarea,
+input {
+    border-radius: 10px !important;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+textarea,
+input,
+select {
+    background-color: #fffcf8 !important;
+    border-color: #dac5b4 !important;
+    color: #432a20 !important;
+}
+
+/* Button hover effects */
+
+button {
+    transition:
+        box-shadow 0.16s ease,
+        transform 0.16s ease;
+}
+
+button:hover {
+    box-shadow:
+        0 4px 12px rgba(73, 43, 29, 0.14);
+}
+
+/* 7. SALES METRIC CARDS */
+
+.mo-stat {
+    background: #fffaf5 !important;
+    border: 1px solid #e6d7c8 !important;
+    border-radius: 14px !important;
+
+    box-shadow:
+        0 3px 12px rgba(79, 42, 25, 0.06);
+
+    padding: 12px;
+}
+
+/* 8. TABLE STYLING */
+
+table {
+    border-color: #e4d2c5 !important;
+}
+
+th {
+    background-color: #f2e3d6 !important;
+    color: #4d3026 !important;
+}
+
+td {
+    color: #3b281f;
+}
+
+/* 9. SECTION SPACING */
+
+[data-cell-role="output"] {
+    margin-bottom: 6px;
+}
+
+/* 10. SMALL-SCREEN ADJUSTMENTS */
+
+@media (max-width: 768px) {
+
+    .cafe-hero {
+        padding: 26px 22px;
+        border-radius: 16px;
+    }
+
+    .cafe-hero h1 {
+        font-size: 2rem !important;
+    }
+
+    .cafe-hero::after {
+        font-size: 55px;
+        right: 12px;
+        top: 15px;
+    }
+
+    h2 {
+        font-size: 1.5rem;
+    }
+
+    main {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
