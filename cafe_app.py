@@ -303,7 +303,7 @@ def _(ai_client, json, weather_conditions):
         """
 
         response = ai_client.chat.completions.create(
-            model="openrouter/auto",
+            model="deepseek/deepseek-v4.1-flash-1017",
             messages=[
                 {"role": "system", "content": prompt},
                 {"role": "user", "content": question},
