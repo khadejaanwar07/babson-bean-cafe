@@ -2,7 +2,7 @@
 import marimo
 
 __generated_with = "0.25.1"
-app = marimo.App(width="medium")
+app = marimo.App(width="medium", css_file="cafe_theme.css")
 
 
 @app.cell
@@ -18,18 +18,14 @@ def _():
 @app.cell
 def _(mo):
     mo.md("""
-    # ☕ Babson Bean Café
-
-    ### Sales Explorer
-
-    Explore product performance across different weather
-    conditions, ask questions using AI, and view upcoming
-    weather in Wellesley.
-
-    *Simulated café transactions combined with real
-    historical weather data from Open-Meteo.*
-
-    ---
+    <div class="cafe-hero">
+      <div class="cafe-eyebrow">THE CAMPUS COFFEE REPORT</div>
+      <h1>☕ Babson Bean Café</h1>
+      <p class="cafe-subtitle">Sales Explorer</p>
+      <p>Discover your best-selling products, explore how weather relates to
+      café purchases, and ask questions in plain English.</p>
+      <div class="cafe-note">Simulated café transactions · Historical weather from Open-Meteo</div>
+    </div>
     """)
     return
 
@@ -184,7 +180,7 @@ def _(average_daily_sales, best_seller, mo, total_revenue, total_units):
 def _(alt, mo, sales_results):
     sales_chart = (
         alt.Chart(sales_results.head(10))
-        .mark_bar(color="#795548", size=24)
+        .mark_bar(color="#84523b", size=24)
         .encode(
             x=alt.X(
                 "units_sold:Q",
@@ -508,3 +504,4 @@ def _(mo, python_total_units, sql_total_units):
 
 if __name__ == "__main__":
     app.run()
+
